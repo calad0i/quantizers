@@ -138,6 +138,28 @@ def test_expression():
     assert_value_and_grad(tq.differentiable(_expression, _expression_vjp, 2), expression, (x, y), g)
 
 
+def signs(x, y):
+    bk = get_backend(x)
+    return bk.sign(x) * y + bk.sign(y)
+
+
+@_lowering.builtin
+def _signs(x, y, _semantic=None):
+    return _lowering.value(_semantic, signs, x, y)
+
+
+@_lowering.builtin
+def _signs_vjp(x, y, g, _semantic=None):
+    return _lowering.vjp(_semantic, signs, (x, y), g)
+
+
+def test_sign():
+    """-1, 0 or 1 with NaN kept, and no gradient"""
+    x, y, g = np.random.default_rng(4).standard_normal((3, N)).astype(np.float32)
+    x[:4], y[:4] = [0.0, -0.0, np.nan, np.inf], [0.0, -np.inf, 1.0, np.nan]
+    assert_value_and_grad(tq.differentiable(_signs, _signs_vjp, 2), signs, (x, y), g)
+
+
 def test_no_data_dependent_control_flow():
     with pytest.raises(Exception, match='no truth value'):
         tq.launch(_branch, (np.ones(N, np.float32),), 1)

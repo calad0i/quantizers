@@ -125,7 +125,7 @@ def test_unknown_type():
     assert isinstance(get_backend(1.0), NumpyBackend)
 
 
-@pytest.mark.parametrize('op', ['floor', 'round_conv', 'abs', 'tanh', 'log2'])
+@pytest.mark.parametrize('op', ['floor', 'round_conv', 'abs', 'tanh', 'log2', 'sign'])
 def test_unary(fw, op):
     ref = {'round_conv': np.round}.get(op) or getattr(np, op)
     x_np = np.abs(X) + 1 if op == 'log2' else X
@@ -183,6 +183,7 @@ def _check_keras_variable():
         (bk.floor(var), np.floor(X)),
         (bk.round_conv(var), np.round(X)),
         (bk.abs(var), np.abs(X)),
+        (bk.sign(var), np.sign(X)),
         (bk.where(bk.asarray(X) > 0, var, 0.0), np.where(X > 0, X, 0)),
         (bk.clip(var, -1.0, 1.0), np.clip(X, -1, 1)),
         (bk.stop_gradient(var), X),
