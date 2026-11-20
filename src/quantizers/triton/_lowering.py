@@ -286,6 +286,12 @@ def tanh(x: Value) -> Value:
     return Value(y, lo, [(x, rule)])  # (ct + ct * ans) * (1 - ans)
 
 
+def sign(x: Value) -> Value:
+    lo, sem = x.lo, x.lo.sem
+    t = lo.where(x.t.__lt__(0.0, _semantic=sem), -1.0, x.t)
+    return Value(lo.where(x.t.__gt__(0.0, _semantic=sem), 1.0, t), lo)
+
+
 def stop_gradient(x: Value) -> Value:
     return Value(x.t, x.lo)
 

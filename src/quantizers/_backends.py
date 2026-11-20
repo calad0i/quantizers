@@ -1,9 +1,4 @@
-"""
-Backend dispatch adapted from `einops` (https://github.com/arogozhnikov/einops/), MIT license
-Author: "Alex Rogozhnikov"
-
-Dispatch goes by the module a tensor's type comes from, so it never imports a framework (but numpy, for python scalars).
-"""
+# Backend dispatch adapted from `einops` (https://github.com/arogozhnikov/einops/) by Alex Rogozhnikov (MIT license)
 
 import math
 import sys
@@ -68,7 +63,7 @@ class AbstractBackend(metaclass=_Singleton):
 
     def _asarray(self, x, like) -> Any: ...
 
-    def _floor(self, x): ...
+    def _floor(self, x) -> Any: ...
 
     def _round_conv(self, x) -> Any:
         """Round to nearest, ties to even."""
@@ -86,11 +81,22 @@ class AbstractBackend(metaclass=_Singleton):
 
     def tanh(self, x) -> Any: ...
 
+    def sign(self, x) -> Any:
+        """-1, 0 or 1 by the sign of `x`, NaN for NaN. No gradient."""
+        ...
+
     def stop_gradient(self, x) -> Any: ...
 
     def surrogate(self, value, *grads):
-        """`value`, with gradient `c` w.r.t. `x` for each `(x, c)` in `grads`; `c=None` passes the gradient through.
-        No gradient flows through the computation of `value` or `c`. Python scalar `x` are ignored."""
+        """Gradient router
+
+        Parameters
+        ----------
+        value: tensor,
+            the value to return, no grad flows into it
+        grads: tuple[tensor, tensor | None],
+            Any (x, c) pairs, x is a tensor to route gradient to, c is the gradient to route (None means pass through from value)
+        """
         grads = [(x, c) for x, c in grads if not isinstance(x, Number)]
         return self._surrogate(value, [x for x, _ in grads], [c for _, c in grads])
 
@@ -148,6 +154,9 @@ class _NumpyLikeBackend(AbstractBackend):
 
     def tanh(self, x):
         return self.np.tanh(x)
+
+    def sign(self, x):
+        return self.np.sign(x)
 
 
 class NumpyBackend(_NumpyLikeBackend):
@@ -255,6 +264,9 @@ class TorchBackend(AbstractBackend):
     def tanh(self, x):
         return self.torch.tanh(x)
 
+    def sign(self, x):
+        return self.torch.sign(x)
+
     def stop_gradient(self, x):
         return x.detach()
 
@@ -321,6 +333,9 @@ class TensorflowBackend(AbstractBackend):
 
     def tanh(self, x):
         return self.tf.tanh(x)
+
+    def sign(self, x):
+        return self.tf.sign(x)
 
     def stop_gradient(self, x):
         return self.tf.stop_gradient(x)
@@ -393,6 +408,9 @@ class MLXBackend(AbstractBackend):
     def tanh(self, x):
         return self.mx.tanh(x)
 
+    def sign(self, x):
+        return self.mx.sign(x)
+
     def stop_gradient(self, x):
         return self.mx.stop_gradient(x)
 
@@ -437,6 +455,9 @@ class TinygradBackend(AbstractBackend):
 
     def tanh(self, x):
         return x.tanh()
+
+    def sign(self, x):
+        return x.sign()
 
     def stop_gradient(self, x):
         # adding kernel boundary keeping values exact in wrap
@@ -487,6 +508,9 @@ class TritonBackend(AbstractBackend):
 
     def tanh(self, x):
         return self.ops.tanh(x)
+
+    def sign(self, x):
+        return self.ops.sign(x)
 
     def stop_gradient(self, x):
         return self.ops.stop_gradient(x)

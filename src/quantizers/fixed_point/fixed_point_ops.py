@@ -1,4 +1,5 @@
 from collections.abc import Callable
+from math import log
 from typing import Any
 
 from .._backends import AbstractBackend, get_backend
@@ -122,7 +123,13 @@ def sat_sym(x, k, i, f, bk: AbstractBackend | None = None):
 
 
 class FixedPointQuantizer:
-    def round(self, x, f: Any = 1.0, bk: AbstractBackend | None = None):
+    def _round_f_vjp(self, x, f: Any = 1.0, bk: AbstractBackend | None = None):
+        bk = bk or get_backend(x)
+        rf = bk.round_conv(f)
+        xq = self._round(x, rf, bk=bk)
+        return -log(2) * (xq - x)
+
+    def _round(self, x, f: Any = 1.0, bk: AbstractBackend | None = None):
         bk = bk or get_backend(x)
         scale = 2.0**f
         x = x * scale
@@ -130,8 +137,14 @@ class FixedPointQuantizer:
         xq = xq / scale
         return xq
 
+    def round(self, x, f: Any = 1.0, bk: AbstractBackend | None = None):
+        bk = bk or get_backend(x)
+        xq = self._round(x, bk.round_conv(f), bk=bk)
+        return bk.surrogate(xq, (x, None), (f, self._round_f_vjp(x, f, bk=bk)))
+
     def saturate(self, x, k, i, f, bk: AbstractBackend | None = None):
         bk = bk or get_backend(x)
+        k, i, f = map(bk.round_conv, (k, i, f))
         return self.sat_fn(x, k, i, f, bk=bk)
 
     def __init__(self, round_mode: str = 'TRN', overflow_mode: str = 'WRAP', null_xgrad_on_zero_width: bool = False):
