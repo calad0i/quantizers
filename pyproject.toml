@@ -44,6 +44,7 @@ test = [
   'pytest-xdist',
   'pytest-env',
   'jax',
+  'scipy',
   'tensorflow',
   'torch',
   'tinygrad',
